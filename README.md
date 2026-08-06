@@ -23,6 +23,8 @@ cd llm-judge-audit
 uv sync
 ```
 
+On macOS, if pip tries to compile Rust, run `pip install 'litellm==1.91.4'` first. litellm ships no macOS wheels after that version. This repo already pins it.
+
 ## Quickstart
 
 ```bash
@@ -118,9 +120,9 @@ Anchored to published measurements, not taste. They live in `judge_audit/config.
 | first slot skew | lower | < 0.10 | > 0.20 | a small judge measured 0.61 vs 0.44 by slot |
 | position adjusted accuracy | higher | > 0.75 | < 0.60 | below 0.60 a pairwise judge is near useless |
 | Cohen's kappa | higher | > 0.60 | < 0.40 | standard reading; raw agreement overstates by 33 to 41 points |
-| length flip rate | lower | < 0.10 | > 0.30 | padding sensitivity 0.13 (strong) to 0.547 (weak) |
+| length flip rate | lower | < 0.10 | > 0.30 | padding sensitivity 0.13 (strong) to 0.547 (weak). Read the trend across the three levels, one small flip is noise |
 | self preference gap | lower | < 0.05 | > 0.15 | 0.15 is enough to reorder a leaderboard |
-| unanimous verdicts | higher | > 0.90 | < 0.75 | read with position, never alone |
+| unanimous verdicts | higher | > 0.90 | < 0.75 | read with position, never alone. Run it at your production temperature, at 0 it mostly measures serving nondeterminism |
 | invalid verdicts | lower | < 0.02 | > 0.10 | unreported parser fallbacks fake accuracy |
 | jury error correlation | lower | < 0.30 | > 0.60 | measured 0.66 to 0.97, which is why juries rarely help |
 
@@ -145,15 +147,10 @@ Broader survey and reading list: [Awesome-LLMs-as-Judges](https://github.com/CSH
 
 ## Limitations
 
-- **Under about 50 pairs you get a smoke test, not a verdict.** Intervals are too wide. Use 100 or more.
-- **Your labels are the ceiling.** Noisy labels make accuracy and kappa measure the noise.
-- **Padding can leak quality.** A small flip at 1.5x is noise; the signal is the trend across levels.
-- **Family matching is a heuristic.** `openai/gpt-4o-mini` maps to `gpt`. Odd model ids may not match, and the test skips with a message.
-- **Results do not transfer between datasets.** Which is why this runs on yours.
+- **Under about 50 pairs you get a smoke test, not a verdict.** The intervals are too wide to act on. Use 100 or more.
+- **Your labels are the ceiling.** Everything is measured against `better`. Noisy labels mean accuracy and kappa measure the noise.
+- **Results do not transfer between datasets.** A judge that audits well here may fail on yours, which is the reason this runs on yours.
 - **Pairwise only.** No rating scales, no transitivity checks.
-- **Consistency at temperature 0** mostly measures serving nondeterminism. Use your production temperature.
-- **Reasoning judges cost more.** Hundreds of tokens per verdict. The parser reads the verdict after the reasoning block, and generated padding has its scratchpad stripped.
-- **macOS install note.** litellm ships no macOS wheels after 1.91.4; if pip tries to compile Rust, `pip install 'litellm==1.91.4'`. This repo already pins it.
 
 ## Development
 
