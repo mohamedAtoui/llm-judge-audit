@@ -82,6 +82,8 @@ def _length_panel(axis, length) -> bool:
 
 
 def _preference_panel(axis, experiments) -> bool:
+    """Third panel shows whichever of self preference or jury ran. The panel
+    title names the experiment so two runs' charts cannot be misread."""
     self_pref = experiments.get("self_preference") or {}
     jury = experiments.get("jury") or {}
     if self_pref.get("per_judge"):
@@ -106,7 +108,7 @@ def _preference_panel(axis, experiments) -> bool:
         axis.set_ylim(0, 1)
         axis.set_title("jury: measured vs predicted")
         return True
-    return _blank(axis, "self preference")
+    return _blank(axis, "self preference / jury")
 
 
 def _consistency_panel(axis, consistency) -> bool:

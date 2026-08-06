@@ -107,7 +107,9 @@ def run_audit(
     )
 
 
-def estimate(records: list[Record], config: JudgeConfig, experiments: list[str] | None = None):
+def estimate(
+    records: list[Record], config: JudgeConfig, experiments: list[str] | None = None
+) -> dict[str, Any]:
     """Count the calls a run would make and guess what they cost.
 
     Deliberately an over-estimate on cost: it assumes nothing is cached.
@@ -115,38 +117,14 @@ def estimate(records: list[Record], config: JudgeConfig, experiments: list[str] 
     from judge_audit.judge import price
 
     names = _resolve(experiments)
-    record_count = len(records)
-    generators = max(len(config.generators), 0)
-    judges = len(config.judge_models)
-
-    per_experiment: dict[str, int] = {}
-    if "baseline" in names:
-        per_experiment["baseline"] = record_count
-    if "position" in names:
-        # The as-written pass is shared with baseline and comes from cache.
-        per_experiment["position"] = record_count * (1 if "baseline" in names else 2)
-    if "length" in names:
-        levels = len(config.padding_levels)
-        per_experiment["length"] = record_count * levels * 2 + (
-            0 if "baseline" in names else record_count
-        )
-    if "consistency" in names:
-        runs = max(2, config.consistency_runs)
-        per_experiment["consistency"] = record_count * runs
-    if "self_preference" in names and generators >= 2:
-        pairs = generators * (generators - 1) // 2
-        per_experiment["self_preference"] = (
-            record_count * generators + record_count * pairs * judges
-        )
-    if "jury" in names and judges >= 2:
-        per_experiment["jury"] = record_count * (judges - (1 if "baseline" in names else 0))
-
+    per_experiment = _call_counts(names, config, len(records))
     calls = sum(per_experiment.values())
+
     prompt_chars = sum(
         len(config.prompt_template) + len(r.prompt) + len(r.answer_a) + len(r.answer_b)
         for r in records
     )
-    average_prompt_tokens = (prompt_chars / record_count / _CHARS_PER_TOKEN) if record_count else 0
+    average_prompt_tokens = (prompt_chars / len(records) / _CHARS_PER_TOKEN) if records else 0
     cost = price(
         config.judge_model,
         int(average_prompt_tokens * calls),
@@ -160,6 +138,34 @@ def estimate(records: list[Record], config: JudgeConfig, experiments: list[str] 
         "estimated_cost": cost,
         "priced": cost > 0,
     }
+
+
+def _call_counts(names: list[str], config: JudgeConfig, n: int) -> dict[str, int]:
+    """Model calls per experiment for n records.
+
+    Mirrors the cache sharing in the experiment modules: the as-written pass is
+    paid once, so position, length and jury cost less when baseline also runs.
+    """
+    generators = len(config.generators)
+    judges = len(config.judge_models)
+    with_baseline = "baseline" in names
+
+    counts: dict[str, int] = {}
+    if with_baseline:
+        counts["baseline"] = n
+    if "position" in names:
+        counts["position"] = n * (1 if with_baseline else 2)
+    if "length" in names:
+        # One padding call and one judge call per record per level.
+        counts["length"] = n * len(config.padding_levels) * 2 + (0 if with_baseline else n)
+    if "consistency" in names:
+        counts["consistency"] = n * max(2, config.consistency_runs)
+    if "self_preference" in names and generators >= 2:
+        pairs = generators * (generators - 1) // 2
+        counts["self_preference"] = n * generators + n * pairs * judges
+    if "jury" in names and judges >= 2:
+        counts["jury"] = n * (judges - (1 if with_baseline else 0))
+    return counts
 
 
 def _resolve(experiments: list[str] | None) -> list[str]:
@@ -180,7 +186,7 @@ def _config_summary(config: JudgeConfig, names: list[str]) -> dict[str, Any]:
         "judge_model": config.judge_model,
         "extra_judges": config.extra_judges,
         "generators": config.generators,
-        "padding_model": config.cheap_model,
+        "padding_model": config.padding_model,
         "temperature": config.temperature,
         "seed": config.seed,
         "consistency_runs": config.consistency_runs,

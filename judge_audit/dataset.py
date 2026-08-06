@@ -77,6 +77,9 @@ def load_dataset(path: str | Path, limit: int | None = None) -> list[Record]:
 
     if not records:
         raise DatasetError(f"{path} contains no records")
+    # The limit applies after the whole file is validated: the duplicate-id
+    # check needs every line, and a bad record should fail loudly even when it
+    # sits past the cut.
     if limit is not None:
         records = records[:limit]
     return records

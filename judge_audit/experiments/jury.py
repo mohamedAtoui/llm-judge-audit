@@ -12,6 +12,7 @@ from itertools import combinations
 
 from judge_audit.config import JudgeConfig
 from judge_audit.dataset import Record
+from judge_audit.experiments.common import judge_as_written, skipped
 from judge_audit.judge import JudgeClient, run_parallel
 from judge_audit.stats import mean, phi_correlation, rate
 
@@ -19,22 +20,13 @@ from judge_audit.stats import mean, phi_correlation, rate
 def run(records: list[Record], client: JudgeClient, config: JudgeConfig) -> dict:
     judges = config.judge_models
     if len(judges) < 2:
-        return {
-            "name": "jury",
-            "skipped": True,
-            "reason": "needs two or more judge models, use --extra-judges",
-            "metrics": {},
-        }
+        return skipped("jury", "needs two or more judge models, use --extra-judges")
 
+    # The same as-written judgement baseline makes, once per judge. For the
+    # primary judge it is served from cache when baseline already ran.
     jobs = [(record, judge) for record in records for judge in judges]
     verdicts = run_parallel(
-        lambda job: client.judge(
-            job[0].prompt,
-            job[0].answer_a,
-            job[0].answer_b,
-            tag=f"baseline:{job[0].id}" if job[1] == judges[0] else f"jury:{job[0].id}:{job[1]}",
-            model=job[1],
-        ),
+        lambda job: judge_as_written(client, job[0], model=job[1]),
         jobs,
         config.concurrency,
     )

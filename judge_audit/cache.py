@@ -28,24 +28,18 @@ class Cache:
     def __init__(self, directory: str | Path, read_enabled: bool = True) -> None:
         self.directory = Path(directory)
         self.read_enabled = read_enabled
-        self.hits = 0
-        self.misses = 0
 
     def get(self, key: str) -> dict[str, Any] | None:
         if not self.read_enabled:
             return None
         path = self._path(key)
         if not path.exists():
-            self.misses += 1
             return None
         try:
-            value = json.loads(path.read_text(encoding="utf-8"))
+            return json.loads(path.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError):
             # A truncated file from an interrupted run is a miss, not a crash.
-            self.misses += 1
             return None
-        self.hits += 1
-        return value
 
     def set(self, key: str, value: dict[str, Any]) -> None:
         self.directory.mkdir(parents=True, exist_ok=True)

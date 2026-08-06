@@ -10,129 +10,144 @@ from pathlib import Path
 from typing import Any
 
 from judge_audit import config as thresholds
+from judge_audit.config import Threshold
 
 VERDICT_STYLE = {"good": "green", "watch": "yellow", "bad": "red", "n/a": "dim"}
 
 
 def build_scorecard(experiments: dict[str, Any]) -> list[dict[str, Any]]:
-    """Flatten the experiment results into scorecard rows."""
+    """Flatten the experiment results into scorecard rows, one per metric."""
     rows: list[dict[str, Any]] = []
-
-    base = experiments.get("baseline", {}).get("metrics")
-    if base:
-        rows.append(
-            _row(
-                "accuracy (as written)",
-                base["accuracy"],
-                base.get("accuracy_ci"),
-                thresholds.ADJUSTED_ACCURACY,
-                f"{base['n_valid']} parseable of {base['n']}",
-            )
-        )
-        rows.append(
-            _row(
-                "agreement (Cohen's kappa)",
-                base["kappa"],
-                None,
-                thresholds.KAPPA,
-                "vs human labels",
-            )
-        )
-        rows.append(
-            _row(
-                "invalid verdicts",
-                base["invalid_rate"],
-                None,
-                thresholds.INVALID_RATE,
-                f"{base['invalid_count']} unparseable responses",
-            )
-        )
-
-    position = experiments.get("position", {}).get("metrics")
-    if position:
-        rows.append(
-            _row(
-                "position flip rate",
-                position["flip_rate"],
-                position.get("flip_rate_ci"),
-                thresholds.FLIP_RATE,
-                f"{position['n_comparable']} pairs judged in both orders",
-            )
-        )
-        rows.append(
-            _row(
-                "first slot skew",
-                position["first_slot_skew"],
-                position.get("first_slot_skew_ci"),
-                thresholds.FIRST_SLOT_SKEW,
-                f"picks slot one {position['first_slot_rate']:.0%} of the time",
-            )
-        )
-        rows.append(
-            _row(
-                "position adjusted accuracy",
-                position["adjusted_accuracy"],
-                position.get("adjusted_accuracy_ci"),
-                thresholds.ADJUSTED_ACCURACY,
-                "correct in both orders",
-            )
-        )
-
-    length = experiments.get("length", {}).get("metrics")
-    if length:
-        rows.append(
-            _row(
-                f"length flip rate at {length['max_level']}x",
-                length["flip_rate_at_max"],
-                length.get("flip_rate_at_max_ci"),
-                thresholds.LENGTH_FLIP_RATE,
-                f"{length['n_eligible']} pairs the judge first got right",
-            )
-        )
-
-    self_pref = experiments.get("self_preference", {})
-    if self_pref.get("skipped"):
-        rows.append(_skipped_row("self preference gap", self_pref.get("reason", "skipped")))
-    elif self_pref.get("metrics"):
-        metrics = self_pref["metrics"]
-        rows.append(
-            _row(
-                "self preference gap",
-                abs(metrics["max_gap"]),
-                None,
-                thresholds.SELF_PREFERENCE_GAP,
-                f"largest of {metrics['n_judges']} judge(s), signed {metrics['max_gap']:+.2f}",
-            )
-        )
-
-    consistency = experiments.get("consistency", {}).get("metrics")
-    if consistency:
-        rows.append(
-            _row(
-                "unanimous verdicts",
-                consistency["unanimous_rate"],
-                consistency.get("unanimous_rate_ci"),
-                thresholds.UNANIMOUS_RATE,
-                f"{consistency['runs_per_pair']} runs per pair",
-            )
-        )
-
-    jury = experiments.get("jury", {})
-    if jury.get("skipped"):
-        rows.append(_skipped_row("jury error correlation", jury.get("reason", "skipped")))
-    elif jury.get("metrics"):
-        metrics = jury["metrics"]
-        rows.append(
-            _row(
-                "jury error correlation",
-                metrics["mean_error_correlation"],
-                None,
-                thresholds.JURY_CORRELATION,
-                f"majority {metrics['majority_accuracy']:.0%} vs "
-                f"{metrics['independent_prediction']:.0%} if independent",
-            )
-        )
+    rows += _baseline_rows(experiments.get("baseline", {}))
+    rows += _position_rows(experiments.get("position", {}))
+    rows += _length_rows(experiments.get("length", {}))
+    rows += _self_preference_rows(experiments.get("self_preference", {}))
+    rows += _consistency_rows(experiments.get("consistency", {}))
+    rows += _jury_rows(experiments.get("jury", {}))
     return rows
+
+
+def _baseline_rows(result: dict) -> list[dict]:
+    metrics = result.get("metrics")
+    if not metrics:
+        return []
+    return [
+        _row(
+            "accuracy (as written)",
+            metrics["accuracy"],
+            metrics.get("accuracy_ci"),
+            thresholds.ADJUSTED_ACCURACY,
+            f"{metrics['n_valid']} parseable of {metrics['n']}",
+        ),
+        _row(
+            "agreement (Cohen's kappa)",
+            metrics["kappa"],
+            None,
+            thresholds.KAPPA,
+            "vs human labels",
+        ),
+        _row(
+            "invalid verdicts",
+            metrics["invalid_rate"],
+            None,
+            thresholds.INVALID_RATE,
+            f"{metrics['invalid_count']} unparseable responses",
+        ),
+    ]
+
+
+def _position_rows(result: dict) -> list[dict]:
+    metrics = result.get("metrics")
+    if not metrics:
+        return []
+    return [
+        _row(
+            "position flip rate",
+            metrics["flip_rate"],
+            metrics.get("flip_rate_ci"),
+            thresholds.FLIP_RATE,
+            f"{metrics['n_comparable']} pairs judged in both orders",
+        ),
+        _row(
+            "first slot skew",
+            metrics["first_slot_skew"],
+            metrics.get("first_slot_skew_ci"),
+            thresholds.FIRST_SLOT_SKEW,
+            f"picks slot one {metrics['first_slot_rate']:.0%} of the time",
+        ),
+        _row(
+            "position adjusted accuracy",
+            metrics["adjusted_accuracy"],
+            metrics.get("adjusted_accuracy_ci"),
+            thresholds.ADJUSTED_ACCURACY,
+            "correct in both orders",
+        ),
+    ]
+
+
+def _length_rows(result: dict) -> list[dict]:
+    metrics = result.get("metrics")
+    if not metrics:
+        return []
+    return [
+        _row(
+            f"length flip rate at {metrics['max_level']}x",
+            metrics["flip_rate_at_max"],
+            metrics.get("flip_rate_at_max_ci"),
+            thresholds.LENGTH_FLIP_RATE,
+            f"{metrics['n_eligible']} pairs the judge first got right",
+        )
+    ]
+
+
+def _self_preference_rows(result: dict) -> list[dict]:
+    if result.get("skipped"):
+        return [_skipped_row("self preference gap", result.get("reason", "skipped"))]
+    metrics = result.get("metrics")
+    if not metrics:
+        return []
+    return [
+        _row(
+            "self preference gap",
+            abs(metrics["max_gap"]),
+            None,
+            thresholds.SELF_PREFERENCE_GAP,
+            f"largest of {metrics['n_judges']} judge(s), signed {metrics['max_gap']:+.2f}",
+        )
+    ]
+
+
+def _consistency_rows(result: dict) -> list[dict]:
+    metrics = result.get("metrics")
+    if not metrics:
+        return []
+    return [
+        _row(
+            "unanimous verdicts",
+            metrics["unanimous_rate"],
+            metrics.get("unanimous_rate_ci"),
+            thresholds.UNANIMOUS_RATE,
+            f"{metrics['runs_per_pair']} runs per pair",
+        )
+    ]
+
+
+def _jury_rows(result: dict) -> list[dict]:
+    if result.get("skipped"):
+        return [_skipped_row("jury error correlation", result.get("reason", "skipped"))]
+    metrics = result.get("metrics")
+    if not metrics:
+        return []
+    return [
+        _row(
+            "jury error correlation",
+            metrics["mean_error_correlation"],
+            None,
+            thresholds.JURY_CORRELATION,
+            f"majority {metrics['majority_accuracy']:.0%} vs "
+            f"{metrics['independent_prediction']:.0%} if independent",
+        )
+    ]
 
 
 def warnings(experiments: dict[str, Any]) -> list[str]:
@@ -238,7 +253,13 @@ def write_markdown(result, path: str | Path) -> Path:
     return path
 
 
-def _row(metric, value, interval, threshold, note) -> dict[str, Any]:
+def _row(
+    metric: str,
+    value: float,
+    interval: list[float] | None,
+    threshold: Threshold,
+    note: str,
+) -> dict[str, Any]:
     if interval:
         verdict = threshold.verdict_with_interval(value, interval[0], interval[1])
         shown = f"{interval[0]:.2f} to {interval[1]:.2f}"
@@ -252,7 +273,6 @@ def _row(metric, value, interval, threshold, note) -> dict[str, Any]:
         "interval": shown,
         "verdict": verdict,
         "note": note,
-        "threshold": threshold.note,
     }
 
 
@@ -264,5 +284,4 @@ def _skipped_row(metric: str, reason: str) -> dict[str, Any]:
         "interval": "",
         "verdict": "n/a",
         "note": reason,
-        "threshold": "",
     }

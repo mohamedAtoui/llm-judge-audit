@@ -12,14 +12,15 @@ import math
 Z_95 = 1.959963984540054
 
 
-def wilson_interval(successes: int, total: int, z: float = Z_95) -> tuple[float, float]:
-    """Wilson score interval for a proportion.
+def wilson_interval(successes: int, total: int) -> tuple[float, float]:
+    """Wilson score 95 percent interval for a proportion.
 
     Preferred over the normal approximation because it stays inside [0, 1] and
     behaves sensibly at the small sample sizes this tool usually runs on.
     """
     if total == 0:
         return (0.0, 1.0)
+    z = Z_95
     p = successes / total
     denominator = 1 + z * z / total
     centre = (p + z * z / (2 * total)) / denominator
@@ -27,8 +28,17 @@ def wilson_interval(successes: int, total: int, z: float = Z_95) -> tuple[float,
     return (max(0.0, centre - margin), min(1.0, centre + margin))
 
 
-def rate(successes: int, total: int) -> float:
+def rate(successes: float, total: int) -> float:
+    """Plain proportion. `successes` may be fractional, e.g. a tied jury vote
+    scored as half a hit."""
     return successes / total if total else 0.0
+
+
+def rate_with_interval(successes: int, total: int) -> tuple[float, list[float]]:
+    """A proportion together with its Wilson interval, so a rate can never be
+    paired with the wrong interval by hand."""
+    low, high = wilson_interval(successes, total)
+    return rate(successes, total), [low, high]
 
 
 def cohens_kappa(pairs: list[tuple[str, str]]) -> float:

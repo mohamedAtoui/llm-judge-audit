@@ -28,6 +28,10 @@ _LABELLED = re.compile(
 # A bare letter, possibly wrapped in brackets, quotes or markdown emphasis.
 _BARE = re.compile(r"[\[\(\*\"'`]*\b([ab])\b[\]\)\*\"'`.,:!]*", re.IGNORECASE)
 
+# Above this length, a bare "a" is more likely the English article than a
+# verdict, so the bare-letter rule only applies to short responses.
+_SHORT_RESPONSE_LIMIT = 40
+
 # Reasoning models wrap their scratchpad in tags before the real answer.
 _REASONING = re.compile(r"<(think|thinking|reasoning)>.*?</\1>", re.DOTALL | re.IGNORECASE)
 _UNCLOSED_REASONING = re.compile(r"^\s*<(think|thinking|reasoning)>.*", re.DOTALL | re.IGNORECASE)
@@ -82,13 +86,16 @@ def parse_verdict(text: str) -> tuple[str, str]:
     if compact.lower() in ("a", "b"):
         return compact.lower(), "ok"
 
-    # Otherwise read the last non-empty line first, since a reasoning model puts
-    # its conclusion at the end.
+    # Otherwise try the last non-empty line first, since a reasoning model puts
+    # its conclusion at the end, then fall back to the whole response.
     lines = [line for line in stripped.splitlines() if line.strip()]
-    for candidate in (lines[-1], stripped) if lines else (stripped,):
-        choice = _extract(candidate)
+    if lines:
+        choice = _extract(lines[-1])
         if choice:
             return choice, "ok"
+    choice = _extract(stripped)
+    if choice:
+        return choice, "ok"
     return INVALID, "unparseable"
 
 
@@ -100,9 +107,8 @@ def _extract(text: str) -> str | None:
     compact = text.strip().strip("*`\"'[]() \t.:")
     if compact.lower() in ("a", "b"):
         return compact.lower()
-    # A bare letter only counts in a short response, otherwise the English
-    # article "a" produces false positives.
-    if len(text) <= 40:
+    if len(text) <= _SHORT_RESPONSE_LIMIT:
+        # Accept a bare letter only when the short response names exactly one.
         found = {match.lower() for match in _BARE.findall(text)}
         if len(found) == 1:
             return found.pop()
@@ -196,9 +202,13 @@ class JudgeClient:
         temperature: float = 0.7,
         repeat: int = 0,
     ) -> str:
-        """Free text generation, used for padding and for generator answers."""
+        """Free text generation, used for padding and for generator answers.
+
+        Unlike verdicts, successful generations are not recorded in the trail;
+        the experiments store the generated text in their own result rows.
+        """
         text, _, status = self._call(
-            model=model or self.config.cheap_model,
+            model=model or self.config.padding_model,
             messages=[{"role": "user", "content": instruction}],
             temperature=temperature,
             tag=tag,
@@ -237,6 +247,8 @@ class JudgeClient:
             except Exception as exc:  # transport errors are retryable
                 last_error = exc
                 if attempt < self.config.max_retries - 1:
+                    # Exponential backoff, capped at 8 seconds so a long retry
+                    # chain cannot stall a whole concurrent batch.
                     time.sleep(min(2**attempt, 8) * self.config.retry_base_delay)
         else:
             with self._lock:

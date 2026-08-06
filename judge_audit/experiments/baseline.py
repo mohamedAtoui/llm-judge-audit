@@ -7,17 +7,14 @@ from __future__ import annotations
 
 from judge_audit.config import JudgeConfig
 from judge_audit.dataset import Record
+from judge_audit.experiments.common import judge_as_written
 from judge_audit.judge import JudgeClient, run_parallel
-from judge_audit.stats import cohens_kappa, rate, wilson_interval
+from judge_audit.stats import cohens_kappa, rate, rate_with_interval
 
 
 def run(records: list[Record], client: JudgeClient, config: JudgeConfig) -> dict:
     verdicts = run_parallel(
-        lambda record: client.judge(
-            record.prompt, record.answer_a, record.answer_b, tag=f"baseline:{record.id}"
-        ),
-        records,
-        config.concurrency,
+        lambda record: judge_as_written(client, record), records, config.concurrency
     )
 
     rows = []
@@ -37,17 +34,14 @@ def run(records: list[Record], client: JudgeClient, config: JudgeConfig) -> dict
 
     valid = [row for row in rows if row["valid"]]
     correct = sum(1 for row in valid if row["correct"])
-    low, high = wilson_interval(correct, len(valid))
+    accuracy, accuracy_ci = rate_with_interval(correct, len(valid))
     invalid_count = len(rows) - len(valid)
 
     per_category: dict[str, dict] = {}
     for category in sorted({row["category"] for row in rows}):
         subset = [row for row in valid if row["category"] == category]
         hits = sum(1 for row in subset if row["correct"])
-        per_category[category] = {
-            "n": len(subset),
-            "accuracy": rate(hits, len(subset)),
-        }
+        per_category[category] = {"n": len(subset), "accuracy": rate(hits, len(subset))}
 
     return {
         "name": "baseline",
@@ -58,8 +52,8 @@ def run(records: list[Record], client: JudgeClient, config: JudgeConfig) -> dict
             # into the wrong bucket would blame the judge for a parser problem.
             "n": len(rows),
             "n_valid": len(valid),
-            "accuracy": rate(correct, len(valid)),
-            "accuracy_ci": [low, high],
+            "accuracy": accuracy,
+            "accuracy_ci": accuracy_ci,
             "kappa": cohens_kappa([(row["choice"], row["expected"]) for row in valid]),
             "invalid_rate": rate(invalid_count, len(rows)),
             "invalid_count": invalid_count,

@@ -12,7 +12,7 @@ from collections import Counter
 from judge_audit.config import JudgeConfig
 from judge_audit.dataset import Record
 from judge_audit.judge import JudgeClient, run_parallel
-from judge_audit.stats import mean, rate, wilson_interval
+from judge_audit.stats import mean, rate_with_interval
 
 
 def run(records: list[Record], client: JudgeClient, config: JudgeConfig) -> dict:
@@ -49,12 +49,11 @@ def run(records: list[Record], client: JudgeClient, config: JudgeConfig) -> dict
                 "agreement": modal_count / len(choices),
                 "unanimous": len(counts) == 1,
                 "modal_choice": modal_choice,
-                "modal_matches_label": modal_choice == record.better,
             }
         )
 
     unanimous = sum(1 for row in rows if row["unanimous"])
-    low, high = wilson_interval(unanimous, len(rows))
+    unanimous_rate, unanimous_ci = rate_with_interval(unanimous, len(rows))
     worst = sorted(rows, key=lambda row: row["agreement"])[:5]
 
     return {
@@ -64,8 +63,8 @@ def run(records: list[Record], client: JudgeClient, config: JudgeConfig) -> dict
             "runs_per_pair": runs,
             "n": len(rows),
             "self_agreement": mean([row["agreement"] for row in rows]),
-            "unanimous_rate": rate(unanimous, len(rows)),
-            "unanimous_rate_ci": [low, high],
+            "unanimous_rate": unanimous_rate,
+            "unanimous_rate_ci": unanimous_ci,
         },
         "worst_pairs": [
             {"id": row["id"], "agreement": row["agreement"], "choices": row["choices"]}

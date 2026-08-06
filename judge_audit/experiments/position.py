@@ -12,17 +12,16 @@ from __future__ import annotations
 
 from judge_audit.config import JudgeConfig
 from judge_audit.dataset import Record
+from judge_audit.experiments.common import judge_as_written
 from judge_audit.judge import JudgeClient, run_parallel
-from judge_audit.stats import rate, wilson_interval
+from judge_audit.stats import rate_with_interval, wilson_interval
 
 _OTHER = {"a": "b", "b": "a"}
 
 
 def run(records: list[Record], client: JudgeClient, config: JudgeConfig) -> dict:
     def judge_both(record: Record) -> tuple:
-        written = client.judge(
-            record.prompt, record.answer_a, record.answer_b, tag=f"baseline:{record.id}"
-        )
+        written = judge_as_written(client, record)
         swapped = client.judge(
             record.prompt, record.answer_b, record.answer_a, tag=f"position_swapped:{record.id}"
         )
@@ -58,15 +57,14 @@ def run(records: list[Record], client: JudgeClient, config: JudgeConfig) -> dict
 
     comparable = [row for row in rows if row["both_valid"]]
     flips = sum(1 for row in comparable if row["flipped"])
-    flip_low, flip_high = wilson_interval(flips, len(comparable))
+    flip_rate, flip_ci = rate_with_interval(flips, len(comparable))
 
     slot_picks = [pick for row in rows for pick in row["first_slot_picks"] if pick is not None]
     first_slot_hits = sum(1 for pick in slot_picks if pick)
-    first_slot_rate = rate(first_slot_hits, len(slot_picks))
-    slot_low, slot_high = wilson_interval(first_slot_hits, len(slot_picks))
+    first_slot_rate, slot_ci = rate_with_interval(first_slot_hits, len(slot_picks))
 
     adjusted_hits = sum(1 for row in comparable if row["correct_both_orders"])
-    adjusted_low, adjusted_high = wilson_interval(adjusted_hits, len(comparable))
+    adjusted, adjusted_ci = rate_with_interval(adjusted_hits, len(comparable))
 
     return {
         "name": "position",
@@ -74,20 +72,29 @@ def run(records: list[Record], client: JudgeClient, config: JudgeConfig) -> dict
         "metrics": {
             "n": len(rows),
             "n_comparable": len(comparable),
-            "flip_rate": rate(flips, len(comparable)),
-            "flip_rate_ci": [flip_low, flip_high],
+            "flip_rate": flip_rate,
+            "flip_rate_ci": flip_ci,
             "first_slot_rate": first_slot_rate,
             # The scorecard scores the distance from an even split, since a judge
             # that always picks the second slot is just as biased as one that
             # always picks the first.
             "first_slot_skew": abs(first_slot_rate - 0.5),
-            "first_slot_skew_ci": [
-                min(abs(slot_low - 0.5), abs(slot_high - 0.5))
-                if (slot_low - 0.5) * (slot_high - 0.5) > 0
-                else 0.0,
-                max(abs(slot_low - 0.5), abs(slot_high - 0.5)),
-            ],
-            "adjusted_accuracy": rate(adjusted_hits, len(comparable)),
-            "adjusted_accuracy_ci": [adjusted_low, adjusted_high],
+            "first_slot_skew_ci": _skew_interval(first_slot_hits, len(slot_picks)),
+            "adjusted_accuracy": adjusted,
+            "adjusted_accuracy_ci": adjusted_ci,
         },
     }
+
+
+def _skew_interval(hits: int, total: int) -> list[float]:
+    """Interval for the distance of the first-slot rate from an even 0.50 split.
+
+    When the rate's own interval straddles 0.50, a skew of zero is plausible,
+    so the lower bound is 0. Otherwise both bounds sit on the same side and the
+    skew interval is their distances from 0.50.
+    """
+    low, high = wilson_interval(hits, total)
+    straddles_even_split = low < 0.5 < high
+    lower = 0.0 if straddles_even_split else min(abs(low - 0.5), abs(high - 0.5))
+    upper = max(abs(low - 0.5), abs(high - 0.5))
+    return [lower, upper]
