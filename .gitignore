@@ -1,0 +1,13 @@
+.judge_audit_cache/
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+out/
+# Rebuilt by examples/judgebench_convert.py rather than vendored.
+data/judgebench.jsonl
+results.json
+scorecard.md
+chart.png
+dist/
