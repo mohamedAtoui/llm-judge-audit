@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -48,7 +49,12 @@ def fetch(split: str, limit: int) -> list[dict]:
     return rows[:limit]
 
 
-def convert(rows: list[dict]) -> list[dict]:
+def convert(rows: list[dict], seed: int = 0) -> list[dict]:
+    """Convert and interleave by source.
+
+    JudgeBench is stored grouped by source, so taking the first N records gives
+    you one task family. Interleaving means --limit keeps the mix.
+    """
     records = []
     for row in rows:
         label = row.get("label", "")
@@ -70,17 +76,34 @@ def convert(rows: list[dict]) -> list[dict]:
                 "category": row.get("source", "judgebench").split("-")[0],
             }
         )
-    return records
+    return _interleave(records, seed)
+
+
+def _interleave(records: list[dict], seed: int) -> list[dict]:
+    """Round robin across categories, shuffled within each."""
+    buckets: dict[str, list[dict]] = {}
+    for record in records:
+        buckets.setdefault(record["category"], []).append(record)
+    for bucket in buckets.values():
+        random.Random(seed).shuffle(bucket)
+
+    ordered = []
+    while any(buckets.values()):
+        for category in sorted(buckets):
+            if buckets[category]:
+                ordered.append(buckets[category].pop())
+    return ordered
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--split", default="gpt", choices=["gpt", "claude"])
-    parser.add_argument("--limit", type=int, default=120)
+    parser.add_argument("--limit", type=int, default=350)
+    parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--out", type=Path, default=Path("data/judgebench.jsonl"))
     args = parser.parse_args()
 
-    records = convert(fetch(args.split, args.limit))
+    records = convert(fetch(args.split, args.limit), seed=args.seed)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("w", encoding="utf-8") as handle:
         for record in records:

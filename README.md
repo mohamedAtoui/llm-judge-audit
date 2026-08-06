@@ -35,40 +35,44 @@ That prints the call count and cost estimate and sends nothing. Drop `--dry-run`
 
 ## Example scorecard
 
-Qwen3-4B-Instruct judging 60 hard pairs from JudgeBench, self hosted on one L40S.
+Qwen3-4B-Instruct judging 150 pairs from JudgeBench, self hosted on one L40S.
 
-| metric | value | good direction | verdict |
-| --- | --- | --- | --- |
-| accuracy (as written) | 0.55 | higher | watch |
-| agreement (Cohen's kappa) | 0.12 | higher | bad |
-| **position adjusted accuracy** | **0.22** | higher | bad |
-| position flip rate | 0.70 | lower | bad |
-| first slot skew | 0.16 | lower | watch |
-| length flip rate at 3x | 0.26 | lower | watch |
-| unanimous verdicts | 0.92 | higher | watch |
-| invalid verdicts | 0.12 | lower | bad |
+| metric | value | 95% interval | good direction | verdict |
+| --- | --- | --- | --- | --- |
+| accuracy (as written) | 0.59 | 0.51 to 0.67 | higher | watch |
+| agreement (Cohen's kappa) | 0.19 | | higher | bad |
+| **position adjusted accuracy** | **0.38** | 0.30 to 0.46 | higher | bad |
+| position flip rate | 0.49 | 0.41 to 0.57 | lower | bad |
+| first slot skew | 0.04 | 0.00 to 0.10 | lower | good |
+| invalid verdicts | 0.05 | | lower | watch |
 
-Read the bold row. This judge looks 55 percent accurate, but only 22 percent of its verdicts survive swapping the two answers. It changes its mind on 70 percent of pairs based on reading order alone, while repeating itself on 92 percent of reruns. It looks stable because it is anchored on position, not because it is reading the answers.
+Read the bold row. This judge looks 59 percent accurate, but only 38 percent of its verdicts survive swapping the two answers. Half of them change on reading order alone.
 
-The 12 percent invalid rate is a real finding too: on multiple choice items this judge answers the exam question ("C", "D", "J") instead of comparing the two answers.
+Note rows four and five together. Slot skew is 0.04, so this judge has no habit of favouring whichever answer comes first. It is not biased toward a position, it is unstable with respect to order. A single "position bias" number would hide the difference.
 
-## Does a bigger judge fix it?
+## Six judges, same 150 pairs
 
-Same 60 pairs, same settings, both self hosted.
+Four model families, three sizes within Qwen. Same prompt, same seed, all self hosted on Modal. Reproduce with `examples/run_all_judges.sh`.
 
-| metric | good direction | Qwen3-4B | Qwen3-32B |
-| --- | --- | --- | --- |
-| accuracy (as written) | higher | 0.55 | 0.63 |
-| Cohen's kappa | higher | 0.12 | 0.28 |
-| position adjusted accuracy | higher | 0.22 | **0.55** |
-| position flip rate | lower | 0.70 | **0.32** |
-| length flip rate at 3x | lower | 0.26 | 0.29 |
-| unanimous verdicts | higher | 0.92 | 0.62 |
-| invalid verdicts | lower | 0.12 | **0.00** |
+| judge | size | accuracy | kappa | flip rate | adjusted acc | invalid |
+| --- | --- | --- | --- | --- | --- | --- |
+| *good direction* | | *higher* | *higher* | *lower* | *higher* | *lower* |
+| gpt-oss-20b | 20B | 0.76 | 0.52 | **0.13** | **0.74** | 0.11 |
+| Qwen3-14B | 14B | **0.78** | **0.56** | 0.22 | 0.69 | 0.01 |
+| Qwen3-32B | 32B | **0.78** | **0.56** | 0.21 | 0.67 | 0.02 |
+| Qwen3-4B | 4B | 0.59 | 0.19 | 0.49 | 0.38 | 0.05 |
+| phi-4 | 14B | 0.54 | 0.09 | 0.46 | 0.27 | 0.02 |
+| Ministral-8B | 8B | 0.61 | 0.05 | 0.85 | 0.12 | 0.00 |
 
-Eight times the parameters halves position bias and more than doubles honest accuracy. It does not buy an unbiased judge: a third of the big judge's verdicts still turn on which answer came first.
+Four things a two-model comparison cannot show.
 
-What size does **not** fix: length bias is flat, and kappa stays poor for both, so neither should judge hard pairs unsupervised. Reproduce with `examples/reproduce.sh`.
+**Scaling saturates.** Qwen3 4B to 14B is a large gain on every metric. 14B to 32B is nothing: accuracy moves 0.003 and kappa 0.005, both far inside the noise at this sample size. The 32B costs two H100s and buys no reliability.
+
+**Family beats size.** phi-4 at 14B is a worse judge than Qwen3-4B at a third the size, and by kappa less than a fifth as good as the same-sized Qwen3-14B. No model card predicts this.
+
+**Accuracy ranks judges wrong.** Ministral-8B scores 0.61, above Qwen3-4B's 0.59, with a kappa of 0.05. It picks the first answer 86 percent of the time and scores well only because the labels lean toward `a`. By adjusted accuracy it is the worst judge here. Choosing a judge on raw accuracy walks straight into this.
+
+**The best judge is not the biggest.** gpt-oss-20b has the lowest flip rate and the highest adjusted accuracy, beating the 32B. Its 11 percent invalid rate is a parsing and prompting problem rather than a judgement one.
 
 ## My results
 
