@@ -126,7 +126,22 @@ Anchored to published measurements, not taste. They live in `judge_audit/config.
 
 Every rate carries a Wilson 95 percent interval, and a verdict drops to `watch` when that interval crosses a threshold. On small datasets that is most of them, which is the point.
 
-Sources: [When the Judge Changes](https://arxiv.org/abs/2607.08535), [Bias in the Loop](https://arxiv.org/abs/2604.16790), [Reliability without Validity](https://arxiv.org/abs/2606.19544).
+## Prior work
+
+None of these failure modes are new. This tool packages published probes so you can run them against your own judge in one command.
+
+| paper | what it established | what judge-audit takes |
+| --- | --- | --- |
+| Zheng et al., [Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena](https://arxiv.org/abs/2306.05685) (NeurIPS 2023) | named position, verbosity and self-enhancement bias, and proposed swapping answer order as the control | the whole bias taxonomy, and the A/B swap |
+| Yang, Hou & Yang, [When the Judge Changes, So Does the Measurement](https://arxiv.org/abs/2607.08535) (2026) | flip rates of 0.147 to 0.32 across eight judges, padding sensitivity 0.13 to 0.547, jury error correlation 0.66 to 0.97, and an audit-trail proposal | most threshold anchors, the jury experiment, the full trail in `results.json` |
+| Zhao, Esmaeili & Fard, [Bias in the Loop](https://arxiv.org/abs/2604.16790) (2026) | twelve injected prompt biases on code judges; a small judge scoring 92 percent by slot A and 17 percent by slot B; consistency rising while accuracy stayed broken | the rule that consistency never reads as good on its own |
+| [Reliability without Validity](https://arxiv.org/abs/2606.19544) (2026) | 21 judges, ~541k judgments; kappa runs 33 to 41 points below raw agreement; rankings shift up to 14 places across benchmarks; the consistency-bias paradox | Cohen's kappa on the scorecard, and the "audit on your own data" premise |
+| [Are We on the Right Way to Assessing LLM-as-a-Judge?](https://arxiv.org/abs/2512.16041) (2025) | Sage: label-free judging quality via local self-consistency and global transitivity; frontier judges fail on ~25 percent of hard cases | the repeat-run consistency probe. Transitivity is future work, it needs triplets |
+| [Rating Roulette](https://aclanthology.org/2025.findings-emnlp.1361.pdf) (EMNLP 2025 Findings) | verdict variability across identical runs, and metrics for it | repeat runs as a first-class metric rather than a footnote |
+| Tan et al., [JudgeBench](https://arxiv.org/abs/2410.12784) (ICLR 2025) | 350 hard pairs where judging needs real reasoning | the dataset behind the example scorecard, see `examples/judgebench_convert.py` |
+| [Benchmarking LLM-as-a-Judge for Long-Form Output](https://arxiv.org/abs/2606.01629) (2026) | LongJudgeBench, judging long documents | context for the pairwise-only limitation below |
+
+Broader survey and reading list: [Awesome-LLMs-as-Judges](https://github.com/CSHaitao/Awesome-LLMs-as-Judges).
 
 ## Limitations
 
