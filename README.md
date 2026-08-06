@@ -2,18 +2,22 @@
 
 Tell whether an LLM judge can be trusted, on your own data, in one command.
 
-If you evaluate models with an LLM judge, your results are only as good as that judge, and almost nobody tests the judge. `judge-audit` runs four bias probes plus a validity baseline against your labelled pairs and prints a scorecard.
+If you evaluate models with an LLM judge, your results are only as good as that judge, and almost nobody tests the judge. Give `judge-audit` your labelled pairs and it prints a scorecard for four biases plus a validity baseline.
 
-## What it catches
+## What each metric means
 
-| bias | what goes wrong | why it matters |
+| metric | how it is computed | what it means for your evals |
 | --- | --- | --- |
-| **Position** | prefers whichever answer it reads first | your leaderboard partly ranks by seating order |
-| **Length** | rewards more words, even empty ones | any model that learns to pad wins without improving |
-| **Self preference** | favours its own model family | quietly tilts you against competitors |
-| **Inconsistency** | same input, different verdict | your scores move when nothing changed |
-
-The trap: consistency alone proves nothing. A judge anchored on answer order repeats itself perfectly and is still wrong. This tool reports the two together and says so when they disagree.
+| **accuracy** | judge verdicts that match your human label, over verdicts it could parse | the number everyone reports, and the most inflated one |
+| **Cohen's kappa** | accuracy minus what you would get by chance given the judge's own habits, rescaled | separates real signal from a judge that just leans one way. Low kappa with high accuracy means the labels were lopsided |
+| **position flip rate** | judge each pair twice, second time with the answers swapped, count verdicts that change | how much of your leaderboard is seating order. Every flipped pair is a coin toss dressed as a judgement |
+| **first slot skew** | how often it picks whichever answer came first, distance from an even 50/50 | catches a judge with a fixed slot habit. A judge can score 0 here and still flip constantly, which is a different fault |
+| **position adjusted accuracy** | pairs the judge got right in **both** orders, over all pairs | the honest accuracy. The gap from plain accuracy is what order was buying you |
+| **length flip rate** | pad the labelled-worse answer with contentless filler, count correct verdicts that switch to it | if this is high, any model that learns to pad wins your eval without improving |
+| **self preference gap** | how often a judge picks its own family's answer, minus how often other judges pick that same answer | the peer rate is the control. A positive gap tilts every comparison between your model and a competitor's |
+| **unanimous verdicts** | run each pair n times, count pairs where every run agreed | never read alone. A judge anchored on answer order repeats itself perfectly and is still wrong |
+| **invalid verdicts** | responses that could not be parsed into a or b, never guessed | a silent parser fallback moves every other number on the card |
+| **jury error correlation** | how much two judges get the same pairs wrong | high correlation means a panel of judges buys you nothing over one |
 
 ## Install
 
@@ -33,23 +37,6 @@ judge-audit run --dataset data/example.jsonl --judge-model gpt-4o-mini --dry-run
 
 That prints the call count and cost estimate and sends nothing. Drop `--dry-run` to run it. Responses are cached, so a second run is free. `judge-audit init` scaffolds your own dataset and prompt.
 
-## Example scorecard
-
-Qwen3-4B-Instruct judging 150 pairs from JudgeBench, self hosted on one L40S.
-
-| metric | value | 95% interval | good direction | verdict |
-| --- | --- | --- | --- | --- |
-| accuracy (as written) | 0.59 | 0.51 to 0.67 | higher | watch |
-| agreement (Cohen's kappa) | 0.19 | | higher | bad |
-| **position adjusted accuracy** | **0.38** | 0.30 to 0.46 | higher | bad |
-| position flip rate | 0.49 | 0.41 to 0.57 | lower | bad |
-| first slot skew | 0.04 | 0.00 to 0.10 | lower | good |
-| invalid verdicts | 0.05 | | lower | watch |
-
-Read the bold row. This judge looks 59 percent accurate, but only 38 percent of its verdicts survive swapping the two answers. Half of them change on reading order alone.
-
-Note rows four and five together. Slot skew is 0.04, so this judge has no habit of favouring whichever answer comes first. It is not biased toward a position, it is unstable with respect to order. A single "position bias" number would hide the difference.
-
 ## Six judges, same 150 pairs
 
 Four model families, three sizes within Qwen. Same prompt, same seed, all self hosted on Modal. Reproduce with `examples/run_all_judges.sh`.
@@ -66,13 +53,10 @@ Four model families, three sizes within Qwen. Same prompt, same seed, all self h
 
 Four things a two-model comparison cannot show.
 
-**Scaling saturates.** Qwen3 4B to 14B is a large gain on every metric. 14B to 32B is nothing: accuracy moves 0.003 and kappa 0.005, both far inside the noise at this sample size. The 32B costs two H100s and buys no reliability.
-
-**Family beats size.** phi-4 at 14B is a worse judge than Qwen3-4B at a third the size, and by kappa less than a fifth as good as the same-sized Qwen3-14B. No model card predicts this.
-
-**Accuracy ranks judges wrong.** Ministral-8B scores 0.61, above Qwen3-4B's 0.59, with a kappa of 0.05. It picks the first answer 86 percent of the time and scores well only because the labels lean toward `a`. By adjusted accuracy it is the worst judge here. Choosing a judge on raw accuracy walks straight into this.
-
-**The best judge is not the biggest.** gpt-oss-20b has the lowest flip rate and the highest adjusted accuracy, beating the 32B. Its 11 percent invalid rate is a parsing and prompting problem rather than a judgement one.
+- **Scaling saturates.** Qwen3 14B to 32B moves accuracy by 0.003 and kappa by 0.005, inside the noise. The 32B needs two H100s and buys no reliability.
+- **Family beats size.** phi-4 at 14B judges worse than Qwen3-4B at a third the size. No model card predicts this.
+- **Accuracy ranks judges wrong.** Ministral-8B beats Qwen3-4B on accuracy with a kappa of 0.05. It picks the first answer 86 percent of the time and scores well only because the labels lean `a`.
+- **The best judge is not the biggest.** gpt-oss-20b wins on flip rate and adjusted accuracy. Its 11 percent invalid rate is a prompting problem, not a judgement one.
 
 ## My results
 
