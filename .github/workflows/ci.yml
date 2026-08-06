@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Manual re-runs, for when a push event does not produce a run.
+  workflow_dispatch:
 
 jobs:
   test:
