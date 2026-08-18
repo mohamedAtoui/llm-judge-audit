@@ -40,13 +40,13 @@ macOS note: if pip tries to compile Rust, run `pip install 'litellm==1.91.4'` fi
 
 Reading the columns:
 
-| column | question it answers | how to read the number |
-| --- | --- | --- |
-| **accuracy** | how often did the judge agree with your label? | 0.76 = agreed on 76 of every 100 pairs it gave a readable answer to |
-| **kappa** | how much of that agreement is skill rather than the judge's own leaning? | 0.00 = no better than its own habits guessing; 1.00 = perfect |
-| **position flip rate** | how often did swapping the two answers change the verdict? | 0.22 = 22 of every 100 pairs got a different verdict |
-| **position adjusted accuracy** | how often was it right in *both* orders? | the honest accuracy; the drop from the accuracy column is what answer order was buying |
-| **invalid** | how often was the reply unreadable as `a` or `b`? | 0.11 = 11 of every 100 replies discarded, never guessed |
+| column | what's it? | 
+| --- | --- |
+| **accuracy** | accuracy | 
+| **kappa** | how much of that agreement is skill rather than the judge's own leaning? | 
+| **position flip rate** | how often did swapping the two answers change the verdict | 
+| **position adjusted accuracy** | how often was it right in *both* orders? | 
+| **invalid** | how often was the reply unreadable as `a` or `b`? | 
 
 ↑ higher is better, ↓ lower is better. $\textcolor{#a371f7}{\textsf{Purple}}$ marks the two findings below.
 
