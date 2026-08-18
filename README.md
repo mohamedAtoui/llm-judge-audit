@@ -48,8 +48,7 @@ Reading the columns:
 | **position adjusted accuracy** | how often was it right in *both* orders? | 
 | **invalid** | how often was the reply unreadable as `a` or `b`? | 
 
-↑ higher is better, ↓ lower is better. $\textcolor{#a371f7}{\textsf{Purple}}$ marks the two findings below.
-
+↑ higher is better, ↓ lower is better. 
 What it shows:
 
 - **Scaling saturates.** Qwen3 14B and 32B are identical within noise; the 32B needs two H100s and buys no reliability.
