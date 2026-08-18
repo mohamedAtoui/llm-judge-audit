@@ -32,11 +32,16 @@ macOS note: if pip tries to compile Rust, run `pip install 'litellm==1.91.4'` fi
 | judge | size | accuracy ↑ | kappa ↑ | position flip rate ↓ | position adjusted accuracy ↑ | invalid ↓ |
 | --- | --- | --- | --- | --- | --- | --- |
 | gpt-oss-20b | 20B | 0.76 | 0.52 | **0.13** | **0.74** | 0.11 |
-| Qwen3-14B | 14B | **0.78** | **0.56** | 0.22 | 0.69 | 0.01 |
-| Qwen3-32B | 32B | **0.78** | **0.56** | 0.21 | 0.67 | 0.02 |
-| Qwen3-4B | 4B | 0.59 | 0.19 | 0.49 | 0.38 | 0.05 |
+| Qwen3-14B | 14B | $\textcolor{orange}{\mathbf{0.78}}$ | $\textcolor{orange}{\mathbf{0.56}}$ | 0.22 | 0.69 | 0.01 |
+| Qwen3-32B | 32B | $\textcolor{orange}{\mathbf{0.78}}$ | $\textcolor{orange}{\mathbf{0.56}}$ | 0.21 | 0.67 | 0.02 |
+| Qwen3-4B | 4B | $\textcolor{magenta}{0.59}$ | $\textcolor{magenta}{0.19}$ | 0.49 | 0.38 | 0.05 |
 | phi-4 | 14B | 0.54 | 0.09 | 0.46 | 0.27 | 0.02 |
-| Ministral-8B | 8B | 0.61 | 0.05 | 0.85 | 0.12 | 0.00 |
+| Ministral-8B | 8B | $\textcolor{magenta}{0.61}$ | $\textcolor{magenta}{0.05}$ | 0.85 | 0.12 | 0.00 |
+
+Two comparisons worth reading across the accuracy and kappa columns:
+
+- $\textcolor{orange}{\textsf{orange}}$ — Qwen3-14B vs 32B: identical on both, so scaling bought nothing.
+- $\textcolor{magenta}{\textsf{magenta}}$ — Ministral-8B vs Qwen3-4B: accuracy says the first is better, kappa says the opposite.
 
 Reading the columns:
 
