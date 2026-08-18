@@ -4,10 +4,10 @@ Tell whether an LLM judge can be trusted, on your own data, in one command.
 
 Your eval is only as good as the judge running it, and almost nobody tests the judge. `judge-audit` takes your labelled answer pairs and measures four failure modes:
 
-- **Position bias** — verdict flips when the two answers swap slots.
-- **Length bias** — padding the worse answer with filler wins it the vote.
-- **Self preference** — judge picks its own model family's answers more than other judges do.
-- **Consistency** — same pair judged 5 times gives the same verdict.
+- **Position bias**: does the verdict change when the two answers swap places?
+- **Length bias**: does padding the worse answer with empty words buy it the win?
+- **Self preference**: does the judge favour text written by its own model family?
+- **Consistency**: does the same question get the same verdict five times in a row?
 
 Plus a validity baseline: accuracy and Cohen's kappa against your labels.
 
