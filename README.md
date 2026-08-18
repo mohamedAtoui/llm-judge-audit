@@ -38,22 +38,17 @@ macOS note: if pip tries to compile Rust, run `pip install 'litellm==1.91.4'` fi
 | phi-4 | 14B | 0.54 | 0.09 | 0.46 | 0.27 | 0.02 |
 | Ministral-8B | 8B | 0.61 | $\textcolor{#a371f7}{\mathbf{0.05}}$ | 0.85 | 0.12 | 0.00 |
 
-The two numbers in $\textcolor{#a371f7}{\textsf{purple}}$ are the findings:
-
-- **0.74** — the 20B is the only judge that mostly survives an answer swap, beating both Qwen3s that outrank it on accuracy.
-- **0.05** — Ministral-8B's accuracy of 0.61 is mid-pack, but a kappa this low means it is a coin flip that happened to match lopsided labels.
-
 Reading the columns:
 
-| column | what it is |
-| --- | --- |
-| **accuracy** | share of readable verdicts matching your label |
-| **kappa** | same, corrected for chance given the judge's own leaning |
-| **position flip rate** | share of pairs whose verdict changed when the answers were swapped |
-| **position adjusted accuracy** | share correct in *both* orders — the honest number |
-| **invalid** | responses the parser could not read as `a` or `b` |
+| column | question it answers | how to read the number |
+| --- | --- | --- |
+| **accuracy** | how often did the judge agree with your label? | 0.76 = agreed on 76 of every 100 pairs it gave a readable answer to |
+| **kappa** | how much of that agreement is skill rather than the judge's own leaning? | 0.00 = no better than its own habits guessing; 1.00 = perfect |
+| **position flip rate** | how often did swapping the two answers change the verdict? | 0.22 = 22 of every 100 pairs got a different verdict |
+| **position adjusted accuracy** | how often was it right in *both* orders? | the honest accuracy; the drop from the accuracy column is what answer order was buying |
+| **invalid** | how often was the reply unreadable as `a` or `b`? | 0.11 = 11 of every 100 replies discarded, never guessed |
 
-↑ higher is better, ↓ lower is better.
+↑ higher is better, ↓ lower is better. $\textcolor{#a371f7}{\textsf{Purple}}$ marks the two findings below.
 
 What it shows:
 
