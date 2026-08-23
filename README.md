@@ -1,6 +1,26 @@
 # judge-audit
 
+[![ci](https://github.com/mohamedAtoui/llm-judge-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamedAtoui/llm-judge-audit/actions/workflows/ci.yml)
+[![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](pyproject.toml)
+[![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 Tell whether an LLM judge can be trusted, on your own data, in one command.
+
+## The finding
+
+I audited six open judges on 150 hard pairs from JudgeBench. **Raw accuracy ranked them wrong.**
+
+- **Ministral-8B looks mid-table at 0.61 accuracy — and picks the first answer 86% of the time.** Its kappa is 0.05, meaning almost none of that agreement is skill. It beats Qwen3-4B on the number everyone reports and is 26 points worse once you control for answer order.
+- **The best judge is not the biggest.** gpt-oss-20b wins on the honest metrics; Qwen3-32B needs two H100s and buys no reliability over the 14B.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/results-dark.png">
+  <img alt="Six judges: accuracy as reported versus accuracy correct in both answer orders. Ministral-8B drops from 0.61 to 0.12." src="docs/assets/results-light.png">
+</picture>
+
+If you rank judges by accuracy, you will pick the wrong one. That is what this tool is for.
+
+## What it does
 
 Your eval is only as good as the judge running it, and almost nobody tests the judge. `judge-audit` takes your labelled answer pairs and measures four failure modes:
 
@@ -9,7 +29,11 @@ Your eval is only as good as the judge running it, and almost nobody tests the j
 - **Self preference**: does the judge favour text written by its own model family?
 - **Consistency**: does the same question get the same verdict five times in a row?
 
-Plus a validity baseline: accuracy and Cohen's kappa against your labels.
+Plus a validity baseline: accuracy and Cohen's kappa against your labels. Every rate carries a Wilson 95% interval, and a verdict drops to `watch` whenever that interval crosses a threshold.
+
+![judge-audit scorecard](docs/assets/scorecard.svg)
+
+<sub>Scorecard rendering from `examples/demo_scorecard.py` — the real pipeline against a scripted offline judge, so no API key and no spend. Your own run prints the same table.</sub>
 
 ## Quickstart
 
@@ -25,24 +49,24 @@ The dry run prints call count and cost estimate, sends nothing. Drop `--dry-run`
 
 macOS note: if pip tries to compile Rust, run `pip install 'litellm==1.91.4'` first — litellm ships no macOS wheels after that version. This repo already pins it.
 
-## What it found on six real judges
+## The full six-judge table
 
 150 hard pairs from JudgeBench, same prompt, same seed, all self hosted. Baseline and position only — the other two probes need extra generators or repeat runs. Reproduce with `examples/run_all_judges.sh`.
 
 | judge | size | accuracy ↑ | kappa ↑ | position flip rate ↓ | position adjusted accuracy ↑ | invalid ↓ |
 | --- | --- | --- | --- | --- | --- | --- |
-| gpt-oss-20b | 20B | 0.76 | 0.52 | **0.13** | $\textcolor{#a371f7}{\mathbf{0.74}}$ | 0.11 |
+| gpt-oss-20b | 20B | 0.76 | 0.52 | **0.13** | **0.74** | 0.11 |
 | Qwen3-14B | 14B | **0.78** | **0.56** | 0.22 | 0.69 | 0.01 |
 | Qwen3-32B | 32B | **0.78** | **0.56** | 0.21 | 0.67 | 0.02 |
 | Qwen3-4B | 4B | 0.59 | 0.19 | 0.49 | 0.38 | 0.05 |
 | phi-4 | 14B | 0.54 | 0.09 | 0.46 | 0.27 | 0.02 |
-| Ministral-8B | 8B | 0.61 | $\textcolor{#a371f7}{\mathbf{0.05}}$ | 0.85 | 0.12 | 0.00 |
+| Ministral-8B | 8B | 0.61 | **0.05** | 0.85 | 0.12 | 0.00 |
 
 Reading the columns:
 
 | column | what's it? | 
 | --- | --- |
-| **accuracy** | accuracy | 
+| **accuracy** | share of verdicts that matched the human label | 
 | **kappa** | how much of that agreement is skill rather than the judge's own leaning? | 
 | **position flip rate** | how often did swapping the two answers change the verdict | 
 | **position adjusted accuracy** | how often was it right in *both* orders? | 
@@ -55,14 +79,8 @@ What it shows:
 
 - **Scaling saturates.** Qwen3 14B and 32B are identical within noise; the 32B needs two H100s and buys no reliability.
 - **Family beats size.** phi-4 at 14B judges worse than Qwen3-4B at a third the size.
-- **Accuracy ranks judges wrong.** Ministral-8B beats Qwen3-4B on accuracy with a kappa of 0.05 — it picks the first answer 86% of the time and scores well only because the labels lean `a`.
-- **The best judge is not the biggest.** gpt-oss-20b wins on the honest metrics; its 11% invalid rate is a prompting problem, not a judgement one.
-
-## My results
-
-<!-- RESULTS PLACEHOLDER: my own runs on my own data go here. -->
-
-_To be filled in._
+- **Ministral-8B scores well only because the labels lean `a`.** With an 86% first-slot rate, a lopsided label set is all it takes to look average.
+- **gpt-oss-20b's 11% invalid rate is a prompting problem, not a judgement one** — the verdicts it does produce are the most reliable in the set.
 
 ## Every metric on the scorecard
 
