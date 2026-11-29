@@ -7,6 +7,7 @@ as a plain dict.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
@@ -100,7 +101,16 @@ def run_audit(
 
     return AuditResult(
         config=_config_summary(config, names),
-        dataset={"n_records": len(records), "hash": dataset_hash(records)},
+        dataset={
+            "n_records": len(records),
+            "hash": dataset_hash(records),
+            "revision": config.dataset_revision,
+            "selected_ids": [record.id for record in records],
+            "record_sha256": {
+                record.id: hashlib.sha256(record.model_dump_json().encode()).hexdigest()
+                for record in records
+            },
+        },
         experiments=results,
         usage=asdict(client.usage),
         trail=client.trail,
@@ -174,8 +184,7 @@ def _resolve(experiments: list[str] | None) -> list[str]:
     unknown = [name for name in experiments if name not in REGISTRY]
     if unknown:
         raise ValueError(
-            f"unknown experiment(s): {', '.join(unknown)}. "
-            f"Available: {', '.join(ALL_EXPERIMENTS)}"
+            f"unknown experiment(s): {', '.join(unknown)}. Available: {', '.join(ALL_EXPERIMENTS)}"
         )
     # Keep the canonical order so downstream reports are stable.
     return [name for name in ALL_EXPERIMENTS if name in experiments]
@@ -184,6 +193,8 @@ def _resolve(experiments: list[str] | None) -> list[str]:
 def _config_summary(config: JudgeConfig, names: list[str]) -> dict[str, Any]:
     return {
         "judge_model": config.judge_model,
+        "model_revision": config.model_revision,
+        "prompt_sha256": hashlib.sha256(config.prompt_template.encode()).hexdigest(),
         "extra_judges": config.extra_judges,
         "generators": config.generators,
         "padding_model": config.padding_model,

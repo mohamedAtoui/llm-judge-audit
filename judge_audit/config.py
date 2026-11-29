@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-DEFAULT_PROMPT = Path(__file__).resolve().parent.parent / "prompts" / "default_judge.txt"
+DEFAULT_PROMPT = Path(__file__).resolve().parent / "prompts" / "default_judge.txt"
 CACHE_DIR = ".judge_audit_cache"
 ALL_EXPERIMENTS = ("baseline", "position", "length", "self_preference", "consistency", "jury")
 
@@ -107,6 +107,8 @@ class JudgeConfig:
     judge_model: str
     prompt_template: str = ""
     prompt_path: str | None = None
+    model_revision: str | None = None
+    dataset_revision: str | None = None
     temperature: float = 0.0
     seed: int = 0
     concurrency: int = 4

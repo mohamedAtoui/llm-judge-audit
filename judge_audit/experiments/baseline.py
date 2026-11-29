@@ -36,6 +36,7 @@ def run(records: list[Record], client: JudgeClient, config: JudgeConfig) -> dict
     correct = sum(1 for row in valid if row["correct"])
     accuracy, accuracy_ci = rate_with_interval(correct, len(valid))
     invalid_count = len(rows) - len(valid)
+    all_accuracy, all_ci = rate_with_interval(correct, len(rows))
 
     per_category: dict[str, dict] = {}
     for category in sorted({row["category"] for row in rows}):
@@ -47,11 +48,13 @@ def run(records: list[Record], client: JudgeClient, config: JudgeConfig) -> dict
         "name": "baseline",
         "rows": rows,
         "metrics": {
-            # Accuracy is computed over parseable verdicts only, with the
-            # invalid count reported next to it. Folding unparseable responses
-            # into the wrong bucket would blame the judge for a parser problem.
+            # Keep conditional accuracy for compatibility, but always expose
+            # end-to-end accuracy with invalid responses counted as failures.
             "n": len(rows),
             "n_valid": len(valid),
+            "correct_count": correct,
+            "all_case_accuracy": all_accuracy,
+            "all_case_accuracy_ci": all_ci,
             "accuracy": accuracy,
             "accuracy_ci": accuracy_ci,
             "kappa": cohens_kappa([(row["choice"], row["expected"]) for row in valid]),

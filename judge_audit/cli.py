@@ -26,6 +26,10 @@ def run(
     dataset: Path = typer.Option("data/example.jsonl", help="JSONL file of labelled pairs."),
     judge_model: str = typer.Option(..., help="Model id for the judge under audit."),
     prompt: Path | None = typer.Option(None, help="Judge prompt template file."),
+    model_revision: str | None = typer.Option(
+        None, help="Serving model revision (metadata; pin your server separately)."
+    ),
+    dataset_revision: str | None = typer.Option(None, help="Source dataset revision, if known."),
     experiments: str = typer.Option(
         "", help=f"Comma separated subset of: {', '.join(ALL_EXPERIMENTS)}."
     ),
@@ -55,6 +59,8 @@ def run(
     try:
         config = JudgeConfig(
             judge_model=judge_model,
+            model_revision=model_revision,
+            dataset_revision=dataset_revision,
             prompt_path=str(prompt) if prompt else None,
             temperature=temperature,
             seed=seed,
