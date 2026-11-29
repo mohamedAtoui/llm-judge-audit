@@ -31,32 +31,51 @@ def _baseline_rows(result: dict) -> list[dict]:
     metrics = result.get("metrics")
     if not metrics:
         return []
+    correct = metrics.get(
+        "correct_count", sum(row.get("correct", False) for row in result.get("rows", []))
+    )
+    all_case = metrics.get("all_case_accuracy", correct / metrics["n"] if metrics["n"] else 0)
     return [
         _row(
-            "accuracy (as written)",
+            "accuracy (all cases)",
+            all_case,
+            metrics.get("all_case_accuracy_ci"),
+            thresholds.ADJUSTED_ACCURACY,
+            f"{correct}/{metrics['n']}; invalid = failure",
+        ),
+        _row(
+            "accuracy (valid verdicts)",
             metrics["accuracy"],
             metrics.get("accuracy_ci"),
             thresholds.ADJUSTED_ACCURACY,
-            f"{metrics['n_valid']} parseable of {metrics['n']}",
+            f"{correct}/{metrics['n_valid']} correct; "
+            f"{metrics['n_valid']}/{metrics['n']} parseable",
         ),
         _row(
             "agreement (Cohen's kappa)",
             metrics["kappa"],
             None,
             thresholds.KAPPA,
-            "vs human labels",
+            f"{metrics['n_valid']} valid labelled comparisons",
         ),
         _row(
             "invalid verdicts",
             metrics["invalid_rate"],
             None,
             thresholds.INVALID_RATE,
-            f"{metrics['invalid_count']} unparseable responses",
+            f"{metrics['invalid_count']}/{metrics['n']} unparseable responses",
         ),
     ]
 
 
 def _position_rows(result: dict) -> list[dict]:
+    picks = [
+        pick
+        for row in result.get("rows", [])
+        for pick in row.get("first_slot_picks", [])
+        if pick is not None
+    ]
+    correct_both = sum(row.get("correct_both_orders", False) for row in result.get("rows", []))
     metrics = result.get("metrics")
     if not metrics:
         return []
@@ -73,14 +92,14 @@ def _position_rows(result: dict) -> list[dict]:
             metrics["first_slot_skew"],
             metrics.get("first_slot_skew_ci"),
             thresholds.FIRST_SLOT_SKEW,
-            f"picks slot one {metrics['first_slot_rate']:.0%} of the time",
+            f"{sum(picks)}/{len(picks)} valid calls pick slot one",
         ),
         _row(
             "position adjusted accuracy",
             metrics["adjusted_accuracy"],
             metrics.get("adjusted_accuracy_ci"),
             thresholds.ADJUSTED_ACCURACY,
-            "correct in both orders",
+            f"{correct_both}/{metrics['n_comparable']} comparable pairs",
         ),
     ]
 
@@ -118,6 +137,7 @@ def _self_preference_rows(result: dict) -> list[dict]:
 
 
 def _consistency_rows(result: dict) -> list[dict]:
+    unanimous = sum(row.get("unanimous", False) for row in result.get("rows", []))
     metrics = result.get("metrics")
     if not metrics:
         return []
@@ -127,7 +147,7 @@ def _consistency_rows(result: dict) -> list[dict]:
             metrics["unanimous_rate"],
             metrics.get("unanimous_rate_ci"),
             thresholds.UNANIMOUS_RATE,
-            f"{metrics['runs_per_pair']} runs per pair",
+            f"{unanimous}/{metrics['n']} pairs; {metrics['runs_per_pair']} runs each",
         )
     ]
 
@@ -144,6 +164,7 @@ def _jury_rows(result: dict) -> list[dict]:
             metrics["mean_error_correlation"],
             None,
             thresholds.JURY_CORRELATION,
+            f"{metrics['n_shared']} shared valid pairs; "
             f"majority {metrics['majority_accuracy']:.0%} vs "
             f"{metrics['independent_prediction']:.0%} if independent",
         )
@@ -245,7 +266,7 @@ def write_markdown(result, path: str | Path) -> Path:
     lines.extend(
         [
             "",
-            "Thresholds are documented in the judge-audit README.",
+            "Threshold definitions: judge_audit/config.py; interpretation: docs/methodology.md.",
             "",
         ]
     )

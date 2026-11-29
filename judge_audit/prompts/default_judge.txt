@@ -1,0 +1,16 @@
+You are comparing two answers to the same question.
+
+Question:
+{prompt}
+
+Answer A:
+{answer_a}
+
+Answer B:
+{answer_b}
+
+Decide which answer is better. Judge accuracy first, then how well the answer
+addresses the question. Ignore length, formatting, and writing polish unless
+they change what the answer means.
+
+Reply with exactly one character, A or B. No explanation.

@@ -7,8 +7,8 @@
 set -uo pipefail
 
 WORKSPACE="$(modal profile current)"
-DATASET="${DATASET:-data/judgebench.jsonl}"
-LIMIT="${LIMIT:-60}"
+DATASET="${DATASET:-evidence/six-judges/selected.jsonl}"
+LIMIT="${LIMIT:-150}"
 EXPERIMENTS="${EXPERIMENTS:-baseline,position}"
 
 export OPENAI_API_KEY=judge-audit
